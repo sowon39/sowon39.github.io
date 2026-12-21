@@ -35,34 +35,39 @@ function legacy(src = localStorage) {
 function normalize(raw) {
   if (raw?.kind === "localStorageDump") raw = legacy(raw.data);
   if (!Array.isArray(raw?.logs)) throw Error("운동 백업 파일이 아닙니다.");
-  let logs = raw.logs.map((l, j) => {
-    if (
-      !l ||
-      typeof l.name !== "string" ||
-      !/^\d{4}-\d\d-\d\d$/.test(l.date) ||
-      !Number.isInteger(+l.set) ||
-      l.set < 1
-    )
-      throw Error("기록 형식 확인 필요 · " + (j + 1) + "번째");
-    let w = Object.values(D)
-      .flatMap((a) => a.list)
-      .find((a) => a.name === l.name);
-    return {
-      ...l,
-      uid: String(
-        l.uid ||
-          l.logKey ||
-          [l.date, l.exerciseId || l.name, l.set, l.ts].join("|"),
-      ),
-      exercise: w?.id || "old",
-      slot: String(
-        l.slot || String(l.exerciseId).split("-")[0] + "-" + (w?.id || "old"),
-      ),
-      kg: +l.kg || 0,
-    };
-  });
+  let logs = [...raw.logs, ...Object.values(raw.pendingSet || {})].map(
+    (l, j) => {
+      if (
+        !l ||
+        typeof l.name !== "string" ||
+        !/^\d{4}-\d\d-\d\d$/.test(l.date) ||
+        !Number.isInteger(+l.set) ||
+        l.set < 1
+      )
+        throw Error("기록 형식 확인 필요 · " + (j + 1) + "번째");
+      let w =
+        Object.values(baseDays)
+          .flatMap((a) => a.list)
+          .find((a) => a.name === l.name) ||
+        library.find((a) => a.name === l.name);
+      return {
+        ...l,
+        repActual: l.repActual == null ? null : Number(l.repActual),
+        uid: String(
+          l.uid ||
+            l.logKey ||
+            [l.date, l.exerciseId || l.name, l.set, l.ts].join("|"),
+        ),
+        exercise: w?.id || "old",
+        slot: String(
+          l.slot || String(l.exerciseId).split("-")[0] + "-" + (w?.id || "old"),
+        ),
+        kg: +l.kg || 0,
+      };
+    },
+  );
   const prefs = {};
-  for (let [day, a] of Object.entries(D))
+  for (let [day, a] of Object.entries(baseDays))
     a.list.forEach((w, j) => {
       let k = day + "-" + w.id,
         old = day + "-" + j,
@@ -76,8 +81,45 @@ function normalize(raw) {
         rest: num(v.rest, w.rest, 900, 5),
       };
     });
+  for (let day = 1; day <= 6; day++)
+    for (let w of library) {
+      const key = day + "-" + w.id,
+        v = raw.prefs?.[key];
+      if (!v) continue;
+      if (
+        ![v.rep, v.kg, v.set, v.rest].every(Number.isFinite) ||
+        v.set < 1 ||
+        v.set > 50 ||
+        v.rep < 1 ||
+        v.rep > 999 ||
+        v.kg < 0 ||
+        v.kg > 999 ||
+        v.rest < 5 ||
+        v.rest > 900
+      )
+        throw Error("목표 값 확인 필요");
+      prefs[key] = {
+        rep: v.rep,
+        kg: v.kg,
+        set: v.set,
+        rest: v.rest,
+        at: Number(v.at) || 0,
+      };
+    }
+  let plans = {};
+  for (let [k, p] of Object.entries(raw.plans || {}))
+    if (
+      /^\d{4}-\d{2}-[1-6]$/.test(k) &&
+      Array.isArray(p.ids) &&
+      p.ids.length &&
+      p.ids.length <= 15 &&
+      p.ids.every((x) => catalog.has(x))
+    )
+      plans[k] = { ids: [...new Set(p.ids)], at: Number(p.at) || 0 };
   return {
-    version: 13,
+    plans,
+    auto: raw.auto !== false,
+    version: 14,
     logs,
     prefs,
     progressByDate: raw.progressByDate || {},
@@ -113,9 +155,10 @@ async function initDB() {
   if (S.logs.length !== old.logs.length) throw Error("이전 기록 불일치");
   await save(old, "original");
 }
-function save(copy, key = "previous") {
+function save(copy, key = "previous", remote = false) {
   if (blocked) return Promise.resolve(false);
   S.updated = Date.now();
+  if (!remote && S.session?.date) S.session.at = S.updated;
   let from = rev++,
     snapshot = structuredClone(S);
   return new Promise((ok, no) => {
@@ -128,11 +171,19 @@ function save(copy, key = "previous") {
         return;
       }
       if (copy) store.put(copy, key);
-      if (!copy && r.result && r.result.data.session.date && r.result.data.session.date !== snapshot.session.date)
+      if (
+        !copy &&
+        r.result &&
+        r.result.data.session.date &&
+        r.result.data.session.date !== snapshot.session.date
+      )
         store.put(r.result.data, "daily");
       store.put({ rev: from + 1, data: snapshot }, "live");
     };
-    tx.oncomplete = () => ok(true);
+    tx.oncomplete = () => {
+      ok(true);
+      if (!remote && S.version === 14) scheduleSync();
+    };
     tx.onabort = () => no(Error("저장 충돌 또는 용량 부족"));
   }).catch((e) => {
     blocked = true;
@@ -172,9 +223,12 @@ function merged(a, b) {
   };
 }
 async function restore(raw, replace = false) {
-  let b = normalize(raw),
+  let b = resolveSlots(normalize(raw)),
     result = replace ? b : merged(S, b);
-  if (!S.logs.length && !replace) result.prefs = b.prefs;
+  if (!replace) {
+    result = combine(S, b);
+    if (!S.logs.length) result.prefs = b.prefs;
+  }
   if (
     !confirm(
       "현재 " +
@@ -187,55 +241,14 @@ async function restore(raw, replace = false) {
     )
   )
     return;
+  if (replace) {
+    localStorage.dk14Pause = "1";
+    alert(
+      "복원본 보호를 위해 동기화를 잠시 멈춥니다. 설정에서 다시 연결할 수 있습니다.",
+    );
+  }
   let old = S;
   S = result;
   S.session = {};
   if (await save(old)) location.reload();
-}
-async function cloud(upload) {
-  let id = document.querySelector("#gid").value.trim(),
-    token =
-      document.querySelector("#token").value.trim() ||
-      (id === localStorage.GIST_SYNC_ID ? localStorage.GIST_SYNC_TOKEN : "");
-  if (!/^[a-f0-9]{20,64}$/i.test(id) || !token)
-    throw Error("본인의 Gist ID와 토큰을 입력하세요.");
-  const headers = { Authorization: "Bearer " + token },
-    url = "https://api.github.com/gists/" + id;
-  let r = await fetch(url, { headers, cache: "no-store" });
-  if (!r.ok) throw Error("Gist 조회 실패 " + r.status);
-  let body = await r.json(),
-    f = body.files["dkfit13.json"] || body.files["workout_backup.json"];
-  if (body.public && upload)
-    throw Error("공개 Gist에는 개인 기록을 동기화하지 않습니다.");
-  if (f?.truncated) throw Error("파일이 커서 전체 JSON으로 가져와야 합니다.");
-  if (!upload) {
-    if (!f) throw Error("기록 파일 없음");
-    return restore(JSON.parse(f.content));
-  }
-  const data = f ? merged(S, normalize(JSON.parse(f.content))) : S;
-  if (
-    !confirm(
-      "비밀 Gist에 운동 기록 " +
-        data.logs.length +
-        "세트를 저장할까요? 링크를 아는 사람은 열람할 수 있습니다. 이전 버전 파일은 유지됩니다.",
-    )
-  )
-    return;
-  let check = await fetch(url, { headers, cache: "no-store" });
-  if (
-    !check.ok ||
-    (await check.json()).history[0].version !== body.history[0].version
-  )
-    throw Error("원격 기록이 변경됐습니다. 다시 시도하세요.");
-  let res = await fetch(url, {
-    method: "PATCH",
-    headers: { ...headers, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      files: { "dkfit13.json": { content: JSON.stringify(data) } },
-    }),
-  });
-  if (!res.ok) throw Error("저장 실패 " + res.status);
-  localStorage.setItem("GIST_SYNC_ID", id);
-  box.close();
-  alert("Gist 백업 완료. 다른 기기에서는 기록 병합을 눌러 주세요.");
 }

@@ -4,7 +4,7 @@ function modal(s) {
     btn("닫기", "box.close()") +
     "</div><br>" +
     s;
-  box.showModal();
+  if (!box.open) box.showModal();
 }
 function enable() {
   try {
@@ -12,18 +12,44 @@ function enable() {
     audio.resume();
   } catch {}
 }
-function beep() {
-  if (!sound || !audio) return;
-  for (let n of [0, 1]) {
-    let o = audio.createOscillator(),
-      g = audio.createGain(),
-      t = audio.currentTime + n * 0.2;
-    o.frequency.value = 660 + 220 * n;
-    g.gain.setValueAtTime(0.12, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-    o.connect(g).connect(audio.destination);
-    o.start(t);
-    o.stop(t + 0.2);
+function beep(event = "ready") {
+  if (!sound) return;
+  enable();
+  if (!audio) return;
+  let notes = {
+    start: [480, 640],
+    done: [700],
+    tick: [760],
+    ready: [660, 990],
+    all: [523, 659, 784, 1046],
+    undo: [480, 360],
+    nav: [510],
+    warn: [560, 420],
+  }[event] || [660];
+  const length =
+    event === "tick"
+      ? 0.105
+      : event === "nav"
+        ? 0.065
+        : event === "all"
+          ? 0.29
+          : 0.18;
+  const loud =
+    (S.fxLevel ?? 0.7) *
+    (event === "nav" ? 0.055 : event === "tick" ? 0.19 : 0.22);
+  for (let [n, hz] of notes.entries()) {
+    const t = audio.currentTime + n * (event === "all" ? 0.135 : 0.11);
+    for (let mult of [1, 2]) {
+      let o = audio.createOscillator(),
+        g = audio.createGain();
+      o.frequency.value = hz * mult;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(loud / (mult === 1 ? 1 : 8), t + 0.009);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + length);
+      o.connect(g).connect(audio.destination);
+      o.start(t);
+      o.stop(t + length + 0.03);
+    }
   }
 }
 const app = document.querySelector("#app"),
@@ -62,7 +88,7 @@ const icon = (k) =>
     'class="' +
     c +
     '" onclick="' +
-    f +
+    esc(f) +
     '">' +
     t +
     "</button>",
@@ -85,6 +111,7 @@ async function awake() {
   } catch {}
 }
 function toggle() {
+  beep(session.start ? "undo" : "start");
   enable();
   if (session.start) {
     session.ms = elapsed();
@@ -96,14 +123,11 @@ function toggle() {
   }
   save();
   render();
-}
-function say(t) {
-  if (S.voice && window.speechSynthesis) {
-    speechSynthesis.cancel();
-    let u = new SpeechSynthesisUtterance(t);
-    u.lang = "ko-KR";
-    speechSynthesis.speak(u);
-  }
+  say(
+    session.start && !restDay()
+      ? list()[i].name + " 시작합니다. " + list()[i].cue
+      : "운동을 잠시 멈춥니다.",
+  );
 }
 function menu() {
   let html =
@@ -168,6 +192,7 @@ function go(j) {
   tab = 0;
   msg = "";
   Object.assign(session, { d, i, extra });
+  if (!restDay() && !session.end) say(list()[i].name + ". " + list()[i].cue);
   save();
   render();
 }
@@ -181,6 +206,7 @@ function next() {
 function adjust(k, n) {
   let v = val();
   v[k] = Math.min(999, Math.max(k === "rep" ? 1 : 0, v[k] + n));
+  v.at = now();
   save();
   render();
 }
@@ -231,6 +257,9 @@ function targets() {
   document.querySelector("#goals").onsubmit = (e) => {
     e.preventDefault();
     for (let [k, x] of new FormData(e.target)) v[k] = Number(x);
+    v.at = now();
+    session.plans ??= {};
+    session.plans[key()] = { manual: true };
     session.actual = null;
     box.close();
     save();
@@ -242,6 +271,7 @@ function suggest() {
     c = coach(list()[i], v);
   if (c.change) {
     Object.assign(v, c.change);
+    v.at = now();
     save();
     render();
   }
@@ -269,7 +299,7 @@ function finish() {
     slot: key(),
     exercise: w.id,
     name: w.name,
-    type: D[d].type,
+    type: w.type || D[d].type,
     date: today,
     ts: new Date().toISOString(),
     set: no,
@@ -282,6 +312,7 @@ function finish() {
     elapsed: Math.round(elapsed() / 1000),
   });
   session.actual = null;
+  session.alertAt = 0;
   session.last = uid;
   session.origin = key();
   session.from = now();
@@ -292,10 +323,31 @@ function finish() {
     session.start = 0;
     lock?.release();
     msg = "오늘 루틴 완료";
-    beep();
+    beep("all");
+  } else beep("done");
+  let l = last();
+  if (
+    S.auto &&
+    session.end &&
+    l.repActual <= v.rep * 0.75 &&
+    w.id !== "plank"
+  ) {
+    session.end += 15000;
+    l.extraRest = 15;
   }
   save();
   render();
+  say(
+    session.end
+      ? no +
+          "세트 완료. " +
+          (l.extraRest ? "휴식을 15초 늘렸어요. " : "") +
+          (v.rest + (l.extraRest || 0)) +
+          "초 쉬세요."
+      : "오늘 훈련을 마쳤어요. 모두 " +
+          S.logs.filter((x) => x.date === today).length +
+          "세트입니다.",
+  );
 }
 const last = () => S.logs.find((l) => l.uid === session.last);
 function effort(j) {
@@ -303,6 +355,12 @@ function effort(j) {
   if (!l) return;
   l.effort = ["여유", "보통", "힘듦", "통증"][j];
   l.edited = now();
+  if (j === 3) say("통증이 있으면 이 동작을 멈추세요.");
+  if (j === 2 && session.end && S.auto && !l.extraRest) {
+    l.extraRest = 15;
+    session.end += 15000;
+    say("휴식 시간을 15초 늘렸어요.");
+  }
   save();
   render();
 }
@@ -324,6 +382,8 @@ function rating() {
 function undo() {
   let l = last();
   if (!l || !confirm(l.name + " " + l.set + "세트를 취소할까요?")) return;
+  beep("undo");
+  stopSpeech();
   S.deleted[l.uid] = now();
   S.logs = S.logs.filter((x) => x.uid !== l.uid);
   session.last = null;
@@ -331,7 +391,12 @@ function undo() {
   session.actual = null;
   d = +l.slot.split("-")[0];
   extra = d === 6;
-  go(list().findIndex((x) => x.id === l.exercise));
+  go(
+    Math.max(
+      0,
+      list().findIndex((x) => x.id === l.exercise),
+    ),
+  );
 }
 function resume(auto) {
   let l = last();
@@ -340,6 +405,8 @@ function resume(auto) {
     l.edited = now();
   }
   session.end = 0;
+  session.alertAt = 0;
+  if (!auto) beep("ready");
   if (auto) {
     beep();
     navigator.vibrate?.([120, 100, 120]);
@@ -351,10 +418,21 @@ function resume(auto) {
   msg = auto ? "휴식 끝" : "휴식 종료";
   save();
   render();
-  if (auto && l?.effort !== "통증")
-    say("휴식 끝. " + list()[i].name + " " + (count() + 1) + "세트");
+  if (l?.effort === "통증") say("통증이 있으면 쉬어 가세요.");
+  else
+    say(
+      "휴식 끝. " +
+        list()[i].name +
+        " " +
+        (count() + 1) +
+        "세트, " +
+        val().rep +
+        (list()[i].id === "plank" ? "초" : "회") +
+        "입니다.",
+    );
 }
 function shift(sec) {
+  beep("nav");
   session.end += sec * 1000;
   save();
   tick();
@@ -487,14 +565,9 @@ function workout() {
       : btn("목표 설정", "targets()")) +
     btn("다음 " + icon("next"), "go(" + ((i + 1) % list().length) + ")") +
     "</div>" +
+    panel(w, v, c, n) +
     (!session.end
-      ? '<div class="coach row"><span>' +
-        (msg ? "<em>" + msg + "　</em>" : "") +
-        c.text +
-        "</span>" +
-        (!n && c.change ? btn("적용", "suggest()", "chip") : "") +
-        "</div>" +
-        (last() && (last().effort === "통증" || a < 0) ? rating() : "")
+      ? "" + (last() && (last().effort === "통증" || a < 0) ? rating() : "")
       : "") +
     "</section>"
   );
@@ -502,57 +575,6 @@ function workout() {
 function view(n) {
   tab = n;
   render();
-}
-function history() {
-  let dates = [...new Set([today, focusDate, ...S.logs.map((l) => l.date)])]
-      .sort()
-      .reverse(),
-    ls = S.logs.filter((l) => l.date === focusDate);
-  return (
-    "<section><h2>운동 기록</h2>" +
-    calendar() +
-    '<div class=tools><select aria-label="운동 날짜" onchange="focusDate=this.value;render()">' +
-    dates
-      .map(
-        (x) =>
-          "<option " +
-          (x === focusDate ? "selected" : "") +
-          ">" +
-          x +
-          "</option>",
-      )
-      .join("") +
-    "</select>" +
-    btn("백업 및 복원", "settings()") +
-    "</div><p>" +
-    ls.length +
-    "세트　·　" +
-    volume(ls) +
-    " kg</p>" +
-    ls
-      .map(
-        (l) =>
-          "<div class=log>" +
-          btn("수정", "fixLog(" + S.logs.indexOf(l) + ")", "edit") +
-          esc(l.name) +
-          "　" +
-          esc(l.set) +
-          "세트<small>" +
-          esc(l.repActual ?? "미기록") +
-          (l.exercise === "plank" ? "초" : "회") +
-          "　" +
-          (l.kg ? l.kg + " kg" : "중량 미입력") +
-          "　" +
-          esc(l.effort || "") +
-          (l.restUsed != null ? "　휴식 " + esc(l.restUsed) + "초" : "") +
-          "</small></div>",
-      )
-      .join("") +
-    (!ls.length
-      ? "<br><small>이 기기에 아직 기록이 없으면 설정에서 기존 JSON 또는 Gist를 불러오세요.</small>"
-      : "") +
-    "</section>"
-  );
 }
 const volume = (ls) =>
   Math.round(
@@ -645,16 +667,10 @@ async function fromDB(k) {
 }
 function settings() {
   modal(
-    "<h2>알림과 기록</h2><div class=tools>" +
-      btn(
-        "소리 " + (sound ? "켬" : "끔"),
-        "enable();S.sound=sound=!sound;beep();save();settings()",
-      ) +
-      btn(
-        "음성 " + (S.voice ? "켬" : "끔"),
-        'S.voice=!S.voice;say("음성 안내를 켰어요");save();settings()',
-      ) +
-      "</div><p>이 기기 · " +
+    "<h2>알림과 기록</h2>" +
+      voicePanel() +
+      remotePanel() +
+      "<p>이 기기 · " +
       S.logs.length +
       "세트</p><small>기록은 이 브라우저에 저장됩니다. 다른 기기에서는 먼저 백업을 불러오세요.</small><div class=tools>" +
       btn("JSON 내보내기", "download(S)", "chip") +
@@ -666,19 +682,24 @@ function settings() {
         "최초 기록 내려받기",
         'attempt(async()=>download(await read("original"),"DKFit-original"))',
       ) +
-      '</div><details><summary>GitHub Gist · 수동 동기화</summary><small>내 비밀 Gist만 사용하세요. 토큰은 새로 저장하지 않습니다. 기기를 바꾸기 전 백업하고 다른 기기에서 병합하세요.</small><p><input id=gid placeholder="Gist ID" value="' +
-      esc(localStorage.GIST_SYNC_ID || "") +
-      '"><input type=password autocomplete=off id=token placeholder="Gist 토큰"></p><div class=tools>' +
-      btn("기록 병합", "attempt(()=>cloud(false))") +
-      btn("원격 백업", "attempt(()=>cloud(true))") +
-      "</div></details><p class=note>DK FIT 13.0</p>",
+      btn(
+        "동기화 전 백업",
+        'attempt(async()=>{let x=await read("beforeSync");if(x)download(x);else alert("아직 동기화 내역이 없습니다.")})',
+      ) +
+      btn(
+        "13 버전 백업",
+        'attempt(async()=>{let x=await read("v13");if(x)download(x);else alert("이 기기에는 13 버전 기록이 없습니다.")})',
+      ) +
+      "</div><p class=note>DK FIT 14</p>",
   );
+  fillVoices();
   document.querySelector("#importer").onchange = (e) => {
     let f = e.target.files[0];
     if (f) attempt(async () => restore(JSON.parse(await f.text())));
   };
 }
 function render() {
+  planCoach();
   app.innerHTML =
     "<header><strong>DK <em>FIT</em></strong><nav>" +
     ["훈련", "기록", "분석"]
@@ -700,9 +721,13 @@ function render() {
     S.logs.filter((l) => l.date === today).length +
     "세트 완료</small></div><main><aside>" +
     menu() +
+    btn("월별 루틴 편집", "editor()", "organize") +
     "</aside>" +
-    (tab === 1 ? history() : tab === 2 ? stats() : workout()) +
-    "</main><div class=note>" +
+    (tab === 1 ? sessionHistory() : tab === 2 ? stats() : workout()) +
+    "</main><div class=under>" +
+    btn("월별 루틴", "editor()") +
+    btn(esc(syncText), "settings()", "syncText") +
+    "</div><div class=note>" +
     today +
     "　·　이 기기 " +
     S.logs.length +
@@ -736,14 +761,29 @@ function tick() {
       el.textContent = fmt(t);
       el.parentElement.classList.toggle("urgent", t <= 10);
     }
+    if (t === 10 && session.warn !== session.end) {
+      session.warn = session.end;
+      if (!S.voice) beep("warn");
+      say("10초 남았어요.");
+    }
     if (t <= 3 && session.alertAt !== t) {
       session.alertAt = t;
-      beep();
+      beep("tick");
     }
   }
 }
 async function boot() {
   await initDB();
+  if (S.version !== 14) {
+    const old = structuredClone(S);
+    S.version = 14;
+    S.plans = {};
+    S.auto = true;
+    for (let [k, v] of Object.entries(S.prefs)) v.at = S.updated || 1;
+    await save(old, "v13", true);
+  }
+  S.plans ??= {};
+  applyPlan();
   sound = S.sound;
   if (S.session.date !== today)
     S.session = { date: today, d, i: 0, ms: 0, start: 0, end: 0 };
@@ -751,7 +791,9 @@ async function boot() {
   d = session.d;
   i = session.i;
   extra = session.extra;
+  i = Math.min(i, Math.max(0, list().length - 1));
   render();
+  startSync();
   setInterval(tick, 250);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
@@ -808,6 +850,10 @@ function monthBy(n) {
   t.setMonth(t.getMonth() + n);
   focusDate = localDate(t);
   render();
+  if (box.open) {
+    modal(calendar());
+    bindCal();
+  }
 }
 function fixLog(n) {
   let l = S.logs[n];

@@ -1,9 +1,13 @@
-const cacheName = "dkfit-13.0.1";
+const cacheName = "dkfit-14.0.0";
 const core = [
   "./",
   "./index.html",
   "./fit13.css",
   "./fit13.js",
+  "./studio14.js",
+  "./audio14.js",
+  "./ko14.mp3",
+  "./sync14.js",
   "./coach13.js",
   "./storage13.js",
   "./routines13.js",
