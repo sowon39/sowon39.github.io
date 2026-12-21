@@ -30,10 +30,15 @@ function scheduleSync(delay = 750) {
     );
     return;
   }
-  syncTimer = setTimeout(syncNow, delay);
+  if (delay === 750) showSync("기기 저장 · 전송 대기");
+  syncTimer = setTimeout(
+    syncNow,
+    document.hidden && delay === 750 ? 50 : delay,
+  );
 }
 function remotePanel() {
   return (
+    btn("QR로 기기 연결", "pairing.home()", "chip link16") +
     conflictPanel() +
     "<details id=syncPanel " +
     (!connected() ? "open" : "") +
@@ -47,15 +52,14 @@ function remotePanel() {
     "</p><div class=tools>" +
     btn("지금 확인", "syncNow()") +
     btn("연결 해제", "disconnectDevice()") +
-    "</div><details " +
-    (!connected() ? "open" : "") +
-    '><summary>기기 연결 또는 인증 갱신</summary><small>기존 토큰이 없을 때만 새 토큰을 입력하세요. 토큰은 이 브라우저에만 저장됩니다. 채팅에 보내지 마세요.</small><p><a target="_blank" rel="noreferrer" href="https://github.com/settings/tokens/new?scopes=gist&description=DK-Fit-sync">GitHub에서 Gist 권한 토큰 만들기</a></p><input type=password autocomplete=off id=token placeholder="Gist 권한 토큰">' +
+    '</div><details><summary>최초 인증 · 권한 갱신</summary><small>두 기기 모두 연결된 적이 없거나 인증이 만료된 경우에만 한 기기에서 설정하세요. 다른 기기는 QR로 연결할 수 있어요. 토큰은 채팅에 보내지 마세요.</small><p><a target="_blank" rel="noreferrer" href="https://github.com/settings/tokens/new?scopes=gist&description=DK-Fit-sync">GitHub에서 Gist 전용 권한 발급</a></p><input type=password autocomplete=off id=token placeholder="Gist 권한 토큰">' +
     btn("이 기기 연결", "connectDevice()", "chip") +
     "</details></details>"
   );
 }
 function disconnectDevice() {
   if (syncBusy) return alert("동기화가 끝난 후 해제해 주세요.");
+  pairing.forget();
   localStorage.removeItem("GIST_SYNC_TOKEN");
   localStorage.dk14Pause = "1";
   showSync("동기화 중지");
@@ -329,7 +333,10 @@ async function syncNow() {
       "세트 확인 · 기기 파일 " +
       deviceCount +
       "개";
+    if (!connected() || localStorage.GIST_SYNC_TOKEN !== token)
+      throw Error("인증 변경됨");
     localStorage.dkProof = note;
+    pairing.synced(token);
     const el = document.querySelector("#checkInfo");
     if (el) el.textContent = note;
     showSync(
@@ -353,10 +360,23 @@ async function syncNow() {
   }
 }
 function startSync() {
-  scheduleSync(100);
-  addEventListener("online", () => scheduleSync(100));
-  addEventListener("pageshow", () => scheduleSync(100));
-  document.addEventListener("visibilitychange", () => scheduleSync(50));
+  // A just-saved set may still be in transit when the other device wakes.
+  let follow;
+  function catchUp() {
+    clearTimeout(follow);
+    if (document.hidden) {
+      if (connected() && !syncBusy) syncNow();
+      return;
+    }
+    scheduleSync(50);
+    follow = setTimeout(() => {
+      if (!document.hidden && connected()) syncNow();
+    }, 4200);
+  }
+  catchUp();
+  addEventListener("online", catchUp);
+  addEventListener("pageshow", catchUp);
+  document.addEventListener("visibilitychange", catchUp);
   setInterval(() => {
     if (!document.hidden && connected()) syncNow();
   }, 30000);
@@ -401,9 +421,9 @@ function conflictPanel() {
           esc(x.set) +
           "세트 · " +
           esc(x.repActual) +
-          "회 " +
-          x.kg +
-          "kg<div class=tools>" +
+          (x.exercise === "plank" ? "초" : "회") +
+          (weighted(x) && x.kg ? " · " + x.kg + "kg" : "") +
+          "<div class=tools>" +
           btn("중복 맞음", "confirmSlot(" + j + ",false)") +
           btn("별도 세트", "confirmSlot(" + j + ",true)") +
           "</div></div>",

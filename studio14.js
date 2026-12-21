@@ -62,6 +62,367 @@ for (const [file, name, cue, type] of [
     rep: 8,
     rest: 90,
   });
+const credits16 = {
+  265: [
+    "wger",
+    "CC-BY-SA 4",
+    "https://creativecommons.org/licenses/by-sa/4.0/deed.en",
+    1,
+  ],
+  320: [
+    "wger",
+    "CC-BY-SA 4",
+    "https://creativecommons.org/licenses/by-sa/4.0/deed.en",
+    1,
+  ],
+  487: [
+    "cshep442",
+    "CC-BY-SA 4",
+    "https://creativecommons.org/licenses/by-sa/4.0/deed.en",
+    2,
+  ],
+  567: [
+    "Everkinetic",
+    "CC-BY-SA 3",
+    "https://creativecommons.org/licenses/by-sa/3.0/deed.en",
+    2,
+  ],
+  572: [
+    "AlucardEvil40",
+    "CC-BY-SA 4",
+    "https://creativecommons.org/licenses/by-sa/4.0/deed.en",
+    1,
+  ],
+  622: [
+    "clafal",
+    "CC-BY-SA 4",
+    "https://creativecommons.org/licenses/by-sa/4.0/deed.en",
+    1,
+  ],
+  978: [
+    "wger",
+    "CC-BY-SA 4",
+    "https://creativecommons.org/licenses/by-sa/4.0/deed.en",
+    1,
+  ],
+  979: [
+    "wger",
+    "CC-BY-SA 4",
+    "https://creativecommons.org/licenses/by-sa/4.0/deed.en",
+    1,
+  ],
+  990: [
+    "wger",
+    "CC-BY-SA 4",
+    "https://creativecommons.org/licenses/by-sa/4.0/deed.en",
+    1,
+  ],
+  999: [
+    "philip",
+    "CC-BY-SA 4",
+    "https://creativecommons.org/licenses/by-sa/4.0/deed.en",
+    1,
+  ],
+  1572: [
+    "Settebello",
+    "CC-BY-SA 4",
+    "https://creativecommons.org/licenses/by-sa/4.0/deed.en",
+    1,
+  ],
+  1640: [
+    "AlucardEvil40",
+    "CC-BY-SA 4",
+    "https://creativecommons.org/licenses/by-sa/4.0/deed.en",
+    1,
+  ],
+  1650: [
+    "AlucardEvil40",
+    "CC-BY-SA 4",
+    "https://creativecommons.org/licenses/by-sa/4.0/deed.en",
+    1,
+  ],
+  1651: [
+    "AlucardEvil40",
+    "CC-BY-SA 4",
+    "https://creativecommons.org/licenses/by-sa/4.0/deed.en",
+    1,
+  ],
+  1653: [
+    "AlucardEvil40",
+    "CC-BY-SA 4",
+    "https://creativecommons.org/licenses/by-sa/4.0/deed.en",
+    1,
+  ],
+  1965: [
+    "wger",
+    "CC-BY-SA 4",
+    "https://creativecommons.org/licenses/by-sa/4.0/deed.en",
+    1,
+  ],
+  1968: [
+    "wger",
+    "CC-BY-SA 4",
+    "https://creativecommons.org/licenses/by-sa/4.0/deed.en",
+    1,
+  ],
+  2674: [
+    "wger",
+    "CC-BY-SA 4",
+    "https://creativecommons.org/licenses/by-sa/4.0/deed.en",
+    1,
+  ],
+  2675: [
+    "wger",
+    "CC-BY-SA 4",
+    "https://creativecommons.org/licenses/by-sa/4.0/deed.en",
+    1,
+  ],
+  2681: [
+    "wger",
+    "CC-BY-SA 4",
+    "https://creativecommons.org/licenses/by-sa/4.0/deed.en",
+    2,
+  ],
+  1567: [
+    "Mariano_O",
+    "CC-BY-SA 4",
+    "https://creativecommons.org/licenses/by-sa/4.0/deed.en",
+    1,
+  ],
+};
+for (const [num, id, name, area, cue, rep = 8] of [
+  [
+    265,
+    "glute_bridge",
+    "글루트 브리지",
+    "하체",
+    "발로 바닥을 누르며 엉덩이를 올려요. 허리를 꺾지 않아요.",
+    10,
+  ],
+  [
+    320,
+    "jumping_jack",
+    "점핑 잭",
+    "전신",
+    "팔과 발을 벌렸다 모으면 1회예요. 가볍게 착지하세요.",
+    12,
+  ],
+  [
+    487,
+    "db_rear_fly",
+    "덤벨 리버스 플라이",
+    "어깨",
+    "벤치에 몸을 지지하고 팔꿈치를 양옆으로 벌려요.",
+  ],
+  [
+    567,
+    "db_shoulder_press",
+    "덤벨 숄더 프레스",
+    "어깨",
+    "등받이에 등을 대고 손목과 팔꿈치를 나란히 맞춰요.",
+  ],
+  [
+    572,
+    "db_shrug",
+    "덤벨 슈러그",
+    "등",
+    "어깨를 귀 쪽으로 올렸다가 천천히 내려요.",
+    10,
+  ],
+  [
+    622,
+    "db_calf_step",
+    "덤벨 카프 레이즈",
+    "하체",
+    "안정적인 발판에서 뒤꿈치를 천천히 올렸다 내려요.",
+    10,
+  ],
+  [
+    978,
+    "hanging_knee",
+    "행잉 니 레이즈",
+    "코어",
+    "철봉에 매달려 몸이 흔들리지 않게 무릎을 당겨요.",
+    6,
+  ],
+  [
+    979,
+    "hanging_leg",
+    "행잉 레그 레이즈",
+    "코어",
+    "철봉에 매달려 반동 없이 다리를 들고 천천히 내려요.",
+    5,
+  ],
+  [
+    990,
+    "kickback",
+    "덩키 킥",
+    "하체",
+    "골반을 정면에 두고 한쪽 발을 위로 밀어요. 좌우 합산이에요.",
+    12,
+  ],
+  [
+    999,
+    "reverse_lunge",
+    "리버스 런지",
+    "하체",
+    "한 발씩 뒤로 딛고 앞발로 밀어 일어나요. 좌우 합산이에요.",
+    10,
+  ],
+  [
+    1572,
+    "bird_dog",
+    "버드 독",
+    "코어",
+    "반대쪽 팔과 다리를 길게 뻗어요. 좌우 합산이에요.",
+    10,
+  ],
+  [
+    1640,
+    "db_front_squat",
+    "덤벨 프런트 스쿼트",
+    "하체",
+    "덤벨을 어깨 앞에 두고 발바닥 전체로 일어나요.",
+  ],
+  [
+    1650,
+    "db_side_bend",
+    "덤벨 사이드 벤드",
+    "코어",
+    "덤벨 한 개를 들고 몸을 옆으로 기울였다 돌아와요. 좌우 합산이에요.",
+    10,
+  ],
+  [
+    1651,
+    "db_reverse_lunge",
+    "덤벨 리버스 런지",
+    "하체",
+    "덤벨을 몸 옆에 두고 뒤로 한 발씩 디뎌요. 좌우 합산이에요.",
+  ],
+  [
+    1653,
+    "db_side_squat",
+    "덤벨 사이드 스쿼트",
+    "하체",
+    "엉덩이를 뒤로 빼며 한쪽으로 중심을 옮겨요. 좌우 합산이에요.",
+  ],
+  [
+    1965,
+    "march",
+    "제자리 무릎 올리기",
+    "전신",
+    "몸을 세우고 무릎을 번갈아 들어요. 좌우 합산이에요.",
+    20,
+  ],
+  [
+    1968,
+    "db_one_press",
+    "원암 덤벨 숄더 프레스",
+    "어깨",
+    "몸이 옆으로 기울지 않게 덤벨 하나를 밀어요. 좌우 합산이에요.",
+    10,
+  ],
+  [
+    2674,
+    "chair_knee",
+    "치닝디핑 니 레이즈",
+    "코어",
+    "팔꿈치 패드에 기대고 무릎을 가슴 쪽으로 당겨요.",
+  ],
+  [
+    2675,
+    "chair_oblique",
+    "치닝디핑 사이드 니 레이즈",
+    "코어",
+    "팔꿈치 패드에 기대고 무릎을 대각선으로 들어요. 좌우 합산이에요.",
+  ],
+  [
+    2681,
+    "scap_push",
+    "견갑 푸시업",
+    "어깨",
+    "팔꿈치를 편 채로 날개뼈만 모았다가 바닥을 밀어요.",
+  ],
+  [
+    1567,
+    "db_alt_hammer",
+    "덤벨 얼터네이트 해머 컬",
+    "팔",
+    "손바닥을 마주 보고 번갈아 팔을 접어요. 좌우 합산이에요.",
+    10,
+  ],
+]) {
+  catalog.set(id, {
+    id,
+    num,
+    name,
+    area,
+    cue,
+    gif: "x" + num + ".webp",
+    tip: cue,
+    breath: "힘을 쓸 때 내쉬고 돌아오며 들이마셔요.",
+    type: {
+      하체: "leg",
+      코어: "core",
+      등: "pull",
+      팔: "pull",
+      어깨: "push",
+      전신: "full",
+    }[area],
+    set: 2,
+    rep,
+    rest: 75,
+  });
+}
+function area16(w) {
+  return (
+    w.area ||
+    (/플랭크|레그 레이즈/.test(w.name)
+      ? "코어"
+      : /스쿼트|데드리프트|런지/.test(w.name)
+        ? "하체"
+        : /페이스풀|파이크|레이즈/.test(w.name)
+          ? "어깨"
+          : /로우|풀업|친업/.test(w.name)
+            ? "등"
+            : /컬|트라이셉스|벤치 딥스/.test(w.name)
+              ? "팔"
+              : "가슴")
+  );
+}
+function gear16(w) {
+  return w.id.startsWith("db_")
+    ? "덤벨"
+    : /치닝디핑|풀업|친업|평행봉|행잉/.test(w.name)
+      ? "치닝디핑"
+      : /밴드/.test(w.name)
+        ? "밴드"
+        : "맨몸";
+}
+function demo16(w) {
+  const pic = '<img alt="' + w.name + '" src="' + w.gif + '">';
+  return credits16[w.num]?.[3] === 2
+    ? "<span class=demo16>" +
+        pic +
+        '<img alt="" src="x' +
+        w.num +
+        'b.webp"></span>'
+    : pic;
+}
+function source16(w) {
+  if (!w.num) return "";
+  let [author, license, url] = credits16[w.num];
+  return (
+    "<p><small>그림 · " +
+    esc(author) +
+    ' · <a href="' +
+    url +
+    '" target="_blank" rel="noreferrer">' +
+    license +
+    '</a> · <a href="NOTICE16.txt" target="_blank" rel="noreferrer">원본 출처</a></small></p>'
+  );
+}
+
 const library = [...catalog.values()];
 const ym = () => today.slice(0, 7);
 function applyPlan() {
@@ -85,7 +446,7 @@ let draft, month, weekday, filter;
 function editor(m = ym(), day = Math.min(d, 5)) {
   month = m;
   weekday = day;
-  filter = "";
+  filter = equip16 = part16 = "";
   draft = [
     ...(S.plans?.[month + "-" + day]?.ids ||
       baseDays[day].list.map((w) => w.id)),
@@ -93,6 +454,8 @@ function editor(m = ym(), day = Math.min(d, 5)) {
   drawEditor();
 }
 function drawEditor() {
+  direct16 = false;
+  slot16 = -1;
   let previous = new Date(month + "-01T12:00:00");
   previous.setMonth(previous.getMonth() - 1);
   let copy =
@@ -129,6 +492,7 @@ function drawEditor() {
             ". " +
             catalog.get(id).name +
             "</span><div>" +
+            btn("교체", "pick16(" + j + ")", "", "운동 " + (j + 1) + " 교체") +
             (j ? btn("↑", "moveItem(" + j + ")", "", "위로") : "") +
             btn("−", "draft.splice(" + j + ",1);drawEditor()", "", "빼기") +
             "</div></div>",
@@ -137,7 +501,8 @@ function drawEditor() {
       btn("루틴 저장", "commitPlan()", "primary") +
       "<h3>운동 추가 · " +
       library.length +
-      '종</h3><input placeholder="운동명 또는 치닝디핑, 맨몸, 덤벨" id=findExercise oninput="filter=this.value;showLibrary()"><div id=library></div>',
+      "종</h3>" +
+      controls16(),
   );
   document.querySelector("#findExercise").value = filter;
   showLibrary();
@@ -146,52 +511,169 @@ function drawEditor() {
     drawEditor();
   };
 }
-function showLibrary() {
-  document.querySelector("#library").innerHTML = library
-    .map((w, j) => {
-      const kind = w.name.includes("덤벨")
-        ? "덤벨"
-        : /풀업|친업|평행봉|레그 레이즈/.test(w.name)
-          ? "치닝디핑"
-          : w.name.includes("밴드")
-            ? "밴드"
-            : "맨몸";
-      if (
-        !(w.name + " " + kind)
-          .replaceAll(" ", "")
-          .includes(filter.trim().replaceAll(" ", ""))
+let equip16 = "",
+  part16 = "",
+  slot16 = -1,
+  direct16 = false;
+function quick16() {
+  if (session.end || restDay()) return;
+  month = ym();
+  weekday = d;
+  draft = list().map((w) => w.id);
+  pick16(i, true);
+}
+function pick16(slot, quick = false) {
+  direct16 = quick;
+  slot16 = slot;
+  filter = equip16 = part16 = "";
+  const from = catalog.get(draft[slot]);
+  modal(
+    "<h2>" +
+      (from ? from.name + " 교체" : "운동 추가") +
+      "</h2><small>" +
+      Number(month.slice(-2)) +
+      "월 " +
+      days[weekday - 1] +
+      "요일 · " +
+      (from ? "같은 부위 먼저 표시" : "루틴 맨 뒤에 추가") +
+      "<br>완료한 세트는 이전 운동 기록에 남아요.</small><div class=tools>" +
+      (quick
+        ? btn("운동 교체", "pick16(i,true)", from ? "chip" : "") +
+          btn("운동 추가", "pick16(-1,true)", !from ? "chip" : "")
+        : btn("목록으로", "drawEditor()")) +
+      "</div>" +
+      controls16(),
+  );
+  box.scrollTop = 0;
+  showLibrary();
+}
+function controls16() {
+  return (
+    '<input placeholder="운동명, 부위, 기구 검색" aria-label="운동 검색" id=findExercise oninput="filter=this.value;showLibrary()"><div class=kinds16></div><div class="row pickTitle"><small id=results16></small><select aria-label="운동 부위" id=part16 onchange="part16=this.value;showLibrary()">' +
+    ["", "가슴", "등", "어깨", "팔", "하체", "코어", "전신"]
+      .map(
+        (x) =>
+          '<option value="' +
+          x +
+          '" ' +
+          (x === part16 ? "selected" : "") +
+          ">" +
+          (x || "전체 부위") +
+          "</option>",
       )
-        return "";
-      return (
-        '<div class="row order"><img loading=lazy src="' +
-        w.gif +
-        '" alt="' +
-        w.name +
-        '"><span>' +
-        w.name +
-        "<small>" +
-        kind +
-        "</small></span>" +
-        (draft.includes(w.id)
-          ? "<em>포함</em>"
-          : btn("추가", "draft.push(library[" + j + "].id);drawEditor()")) +
-        "</div>"
-      );
-    })
+      .join("") +
+    "</select></div><div id=library></div>"
+  );
+}
+function showLibrary() {
+  const from = catalog.get(draft[slot16]),
+    norm = (s) =>
+      s
+        .replace(/\s/g, "")
+        .replaceAll("푸쉬", "푸시")
+        .replaceAll("턱걸이", "풀업")
+        .toLowerCase();
+  const subset = library.filter(
+    (w) =>
+      (!equip16 || gear16(w) === equip16) &&
+      (!part16 || area16(w) === part16) &&
+      norm(w.name + " " + area16(w) + " " + gear16(w)).includes(norm(filter)),
+  );
+  const rank = (w) =>
+    (draft.includes(w.id) ? 30 : 0) +
+    (from && area16(w) !== area16(from) ? 10 : 0) +
+    (from && gear16(w) !== gear16(from) ? 2 : 0) +
+    (/밴드|벤치/.test(w.name) ? 1 : 0);
+  subset.sort((a, b) => rank(a) - rank(b));
+  box.querySelector(".kinds16").innerHTML = [
+    "",
+    "덤벨",
+    "치닝디핑",
+    "맨몸",
+    "밴드",
+  ]
+    .map((x) =>
+      btn(
+        x || "전체",
+        'equip16="' + x + '";showLibrary()',
+        x === equip16 ? "chip" : "",
+      ),
+    )
     .join("");
+  box.querySelector("#results16").textContent =
+    subset.length + "종 · 전체 " + library.length + "종";
+  box.querySelector("#library").innerHTML =
+    subset
+      .map((w) => {
+        const gear = gear16(w),
+          included = draft.includes(w.id),
+          j = library.indexOf(w);
+        const need = /벤치|덤벨 플라이|리버스 플라이|^덤벨 숄더/.test(w.name)
+          ? " · 벤치"
+          : /카프/.test(w.name)
+            ? " · 발판"
+            : /인버티드/.test(w.name)
+              ? " · 낮은 바"
+              : "";
+        return (
+          '<div class="row order"><img loading=lazy src="' +
+          w.gif +
+          '" alt=""><span>' +
+          w.name +
+          "<small>" +
+          gear +
+          " · " +
+          area16(w) +
+          need +
+          "</small></span>" +
+          (included
+            ? "<small>" + (from === w ? "현재" : "포함") + "</small>"
+            : btn(
+                from ? "교체" : "추가",
+                "choose16(" + j + ")",
+                "choose16",
+                w.name + (from ? " 교체" : " 추가"),
+              )) +
+          "</div>"
+        );
+      })
+      .join("") ||
+    "<p>조건에 맞는 운동이 없어요.</p>" +
+      btn(
+        "필터 초기화",
+        "filter=equip16=part16='';box.querySelector('#findExercise').value=box.querySelector('#part16').value='';showLibrary()",
+      );
+}
+function choose16(j) {
+  const w = library[j];
+  if (draft.includes(w.id)) return;
+  if (slot16 < 0 && draft.length >= 15)
+    return alert("하루에 최대 15개까지 추가할 수 있어요.");
+  if (slot16 < 0) draft.push(w.id);
+  else draft[slot16] = w.id;
+  if (direct16) {
+    commitPlan(w.id);
+    return;
+  }
+  const swap = slot16 >= 0;
+  drawEditor();
+  if (swap) box.scrollTop = 0;
 }
 function moveItem(j) {
   [draft[j - 1], draft[j]] = [draft[j], draft[j - 1]];
   drawEditor();
 }
-function commitPlan() {
+function commitPlan(focus) {
   if (!draft.length || draft.length > 15)
     return alert("운동을 1~15개 선택하세요.");
   if (month === ym() && weekday === d && session.end)
     return alert("휴식을 마치고 저장하세요.");
   const old = structuredClone(S),
-    selected = list()[i]?.id;
-  S.plans[month + "-" + weekday] = { ids: [...draft], at: now() };
+    selected = focus || list()[i]?.id;
+  S.plans[month + "-" + weekday] = {
+    ids: [...draft],
+    at: Math.max(now(), (Number(S.plans[month + "-" + weekday]?.at) || 0) + 1),
+  };
   applyPlan();
   i = Math.max(
     0,
@@ -202,6 +684,10 @@ function commitPlan() {
   box.close();
   save(old);
   render();
+  if (focus) {
+    beep("nav");
+    say(list()[i].name + ". " + list()[i].cue);
+  }
 }
 let speaking,
   spoken = "",

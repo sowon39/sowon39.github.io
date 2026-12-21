@@ -1,7 +1,9 @@
-const cacheName = "dkfit-15.0.0";
+const cacheName = "dkfit-16.0.0";
 const core = [
   "./",
   "./index.html",
+  "./qr16.js",
+  "./pair16.js",
   "./fit13.css",
   "./fit13.js",
   "./studio14.js",
@@ -35,7 +37,7 @@ self.addEventListener("fetch", (e) => {
     e.request.method !== "GET" ||
     !(
       core.some((p) => new URL(p, location.href).pathname === url.pathname) ||
-      url.pathname.endsWith(".gif")
+      /\.(gif|webp)$/.test(url.pathname)
     )
   )
     return;

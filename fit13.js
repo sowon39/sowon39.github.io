@@ -156,7 +156,9 @@ function menu() {
       .map((w, j) =>
         btn(
           "<b>" +
-            (count(j) >= val(j).set ? icon("check") : "0" + (j + 1)) +
+            (count(j) >= val(j).set
+              ? icon("check")
+              : String(j + 1).padStart(2, "0")) +
             "</b><span>" +
             w.name +
             "<small>" +
@@ -230,10 +232,15 @@ function gearName(w) {
   if (weighted(w)) return "덤벨";
   if (w.id === "plank") return "버티기";
   if (/밴드/.test(w.name)) return "밴드";
-  return "맨몸";
+  return gear16(w);
 }
 function kgLabel(w) {
-  return ["db_goblet_sqt", "db_oh_triceps_ext"].includes(w.id)
+  return [
+    "db_goblet_sqt",
+    "db_oh_triceps_ext",
+    "db_one_press",
+    "db_side_bend",
+  ].includes(w.id)
     ? "덤벨 1개 kg"
     : "사용 중량 합계 kg";
 }
@@ -529,15 +536,16 @@ function detail() {
   modal(
     "<h2>" +
       w.name +
-      '</h2><img style="height:215px;background:white;border-radius:14px" src="' +
-      w.gif +
-      '"><p>' +
+      "</h2><div class=detail16>" +
+      demo16(w) +
+      "</div><p>" +
       w.breath +
       '</p><br><small style="white-space:pre-line">' +
       w.tip +
       "\n" +
       (w.guide || "") +
-      "</small>",
+      "</small>" +
+      source16(w),
   );
 }
 function actual(n) {
@@ -566,11 +574,7 @@ function workout() {
   let target = n < v.set ? i : a;
   let hero =
     "<div class=hero>" +
-    btn(
-      '<img alt="' + w.name + '" src="' + w.gif + '">',
-      "detail()",
-      "picture",
-    ) +
+    btn(demo16(w), "detail()", "picture") +
     "<div><em>" +
     gearName(w) +
     "　 ·　" +
@@ -582,7 +586,12 @@ function workout() {
     "</h1><p>" +
     w.cue +
     "</p>" +
-    btn(icon("info") + " 자세와 호흡", "detail()", "plain") +
+    (session.end
+      ? ""
+      : "<div class=hero16>" +
+        btn("운동 교체", "quick16()", "swap16") +
+        btn(icon("info") + " 자세", "detail()", "plain", "자세와 호흡") +
+        "</div>") +
     "</div></div>";
   let steps =
     "<div class=steps>" +
@@ -791,7 +800,7 @@ function settings() {
         "13 버전 백업",
         'attempt(async()=>{let x=await read("v13");if(x)download(x);else alert("이 기기에는 13 버전 기록이 없습니다.")})',
       ) +
-      "</div><p class=note>DK FIT 15</p>",
+      "</div><p class=note>DK FIT 16</p>",
   );
   fillVoices();
   document.querySelector("#importer").onchange = (e) => {
