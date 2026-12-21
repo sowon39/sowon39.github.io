@@ -1,4 +1,4 @@
-const cacheName = "dkfit-14.0.0";
+const cacheName = "dkfit-15.0.0";
 const core = [
   "./",
   "./index.html",

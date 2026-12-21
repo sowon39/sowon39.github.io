@@ -158,7 +158,7 @@ async function initDB() {
 function save(copy, key = "previous", remote = false) {
   if (blocked) return Promise.resolve(false);
   S.updated = Date.now();
-  if (!remote && S.session?.date) S.session.at = S.updated;
+  if (!remote && S.session?.date) S.session.at = Math.max(S.updated,(Number(S.session.at)||0)+1);
   let from = rev++,
     snapshot = structuredClone(S);
   return new Promise((ok, no) => {
@@ -208,10 +208,16 @@ function merged(a, b) {
   for (let l of [...a.logs, ...b.logs]) {
     if (Object.hasOwn(tomb, l.uid)) continue;
     let old = m.get(l.uid);
-    if (old && old.ts !== l.ts)
-      throw Error(
-        "동일한 세트에 서로 다른 시각이 있습니다. 두 백업을 따로 보관해 주세요.",
+    if (old && old.ts !== l.ts) {
+      const pair = [old, l].sort((x, y) =>
+        String(x.ts).localeCompare(String(y.ts)),
       );
+      m.set(old.uid, pair[0]);
+      const alt = pair[1],
+        uid = old.uid + "@" + alt.ts;
+      if (!Object.hasOwn(tomb, uid) && !m.has(uid)) m.set(uid, { ...alt, uid });
+      continue;
+    }
     if (!old || (+l.edited || 0) > (+old.edited || 0)) m.set(l.uid, l);
   }
   return {
@@ -248,6 +254,7 @@ async function restore(raw, replace = false) {
     );
   }
   let old = S;
+  result.upgrade15 = true;
   S = result;
   S.session = {};
   if (await save(old)) location.reload();

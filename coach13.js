@@ -15,7 +15,7 @@ function coach(w, v) {
         "　" +
         prev +
         unit +
-        (last[0].kg ? " · " + last[0].kg + "kg" : "")
+        (weighted(w) && last[0].kg ? " · " + last[0].kg + "kg" : "")
       : "",
     text,
     change,
@@ -29,7 +29,7 @@ function coach(w, v) {
       "지난번 강도가 높았어요. 오늘은 여유가 없으면 한 세트 줄여 보세요.",
       v.set > 1 ? { set: v.set - 1 } : null,
     );
-  if (v.kg === 0 && last[0].kg)
+  if (weighted(w) && v.kg === 0 && last[0].kg)
     return say("지난번 중량을 불러올까요?", { kg: last[0].kg });
   if (!last.every((l) => l.repActual != null))
     return say("실제 수행 횟수를 남기면 다음 운동과 비교할 수 있어요.");
@@ -44,7 +44,7 @@ function coach(w, v) {
         group.length === v.set &&
         group.every(
           (l) =>
-            l.kg === v.kg &&
+            (!weighted(w) || l.kg === v.kg) &&
             l.repActual >= v.rep &&
             l.effort === "여유" &&
             l.plannedRep === v.rep,
@@ -52,7 +52,7 @@ function coach(w, v) {
     );
   if (!easy || unit === "초")
     return say("자세가 안정적이고 여유가 남으면 완료 후 ‘여유’를 선택하세요.");
-  if (v.kg >= 5 && v.rep >= w.rep + 2)
+  if (weighted(w) && v.kg >= 5 && v.rep >= w.rep + 2)
     return say("두 번 연속 여유 있게 마쳤어요. 총중량만 0.5kg 높여 볼까요?", {
       kg: v.kg + 0.5,
     });

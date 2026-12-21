@@ -422,7 +422,7 @@ function panel(w, v, c, n) {
       "지난번 " +
       (n + 1) +
       "세트 " +
-      (r.kg ? r.kg + "kg · " : "") +
+      (weighted(w) && r.kg ? r.kg + "kg · " : "") +
       (r.repActual ?? "–") +
       (w.id === "plank" ? "초" : "회") +
       "  /  " +
@@ -465,7 +465,13 @@ function sessionHistory() {
               esc(l.repActual ?? "–") +
               unit +
               "</b><small>" +
-              (l.kg ? l.kg + "kg" : "–") +
+              (weighted(l)
+                ? l.kg
+                  ? l.kg + "kg"
+                  : "미입력"
+                : unit === "초"
+                  ? "유지"
+                  : "맨몸") +
               "</small></div>",
           )
           .join("");
@@ -529,9 +535,9 @@ function sessionHistory() {
     names.length +
     "종목　" +
     ls.length +
-    "세트　" +
-    volume(ls) +
-    " kg</div>" +
+    "세트" +
+    (volume(ls) ? "　덤벨 " + volume(ls).toLocaleString() + " kg" : "") +
+    "</div>" +
     (cards || "<p>이날은 기록이 없어요. 최근 기록을 눌러 보세요.</p>") +
     "</section>"
   );

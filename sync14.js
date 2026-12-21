@@ -1,44 +1,61 @@
-let syncText = "기기 저장",
+let syncText = "연결 확인 중",
   syncBusy = false,
   syncPending = false,
   syncTimer;
+const ownerNumber = 185143404,
+  markerFile = "dkfit-15-index.json";
 function showSync(s) {
   syncText = s;
-  document.querySelectorAll(".syncText").forEach((x) => (x.textContent = s));
+  document.querySelectorAll(".syncText").forEach((el) => (el.textContent = s));
+  document.querySelectorAll(".syncBadge").forEach((el) => {
+    el.dataset.state = s.startsWith("동기화 완료")
+      ? "ok"
+      : s === "동기화 중"
+        ? "busy"
+        : "check";
+    el.title = s;
+    el.setAttribute("aria-label", s + " · 설정");
+  });
 }
 function connected() {
-  return (
-    localStorage.dk14Pause !== "1" &&
-    localStorage.GIST_SYNC_TOKEN &&
-    /^[a-f0-9]{20,64}$/i.test(localStorage.GIST_SYNC_ID || "")
-  );
+  return localStorage.dk14Pause !== "1" && !!localStorage.GIST_SYNC_TOKEN;
 }
-function scheduleSync(delay = 1000) {
+function scheduleSync(delay = 750) {
+  clearTimeout(syncTimer);
   if (!connected()) {
     showSync(
-      localStorage.dk14Pause === "1" ? "동기화 중지" : "기기 저장 · 연결 필요",
+      localStorage.dk14Pause === "1"
+        ? "동기화 중지"
+        : "기기 저장 · GitHub 연결 필요",
     );
     return;
   }
-  clearTimeout(syncTimer);
   syncTimer = setTimeout(syncNow, delay);
 }
 function remotePanel() {
   return (
     conflictPanel() +
-    ("<details><summary>기기 간 자동 동기화</summary><p class=syncText>" +
-      esc(syncText) +
-      '</p><small>본인 소유 비밀 Gist를 사용하세요. 링크를 가진 사람은 내용을 볼 수 있습니다. 연결 시 이 브라우저에 토큰을 저장합니다. 공용 기기에서는 사용하지 마세요.</small><p><input id=gid placeholder="Gist ID" value="' +
-      esc(localStorage.GIST_SYNC_ID || "") +
-      '"><input type=password autocomplete=off id=token placeholder="Gist 토큰"></p><div class=tools>' +
-      btn("연결 및 병합", "connectDevice()") +
-      btn("지금 동기화", "syncNow()") +
-      btn("연결 해제", "disconnectDevice()") +
-      "</div></details>")
+    "<details id=syncPanel " +
+    (!connected() ? "open" : "") +
+    "><summary>기기 간 자동 동기화</summary><p class=syncText>" +
+    esc(syncText) +
+    "</p><small>기록은 이 브라우저에 먼저 저장됩니다. 연결한 기기끼리 같은 GitHub 계정의 별도 비밀 Gist로 동기화합니다. 링크를 아는 사람은 내용을 볼 수 있습니다.</small><p id=checkInfo>" +
+    esc(
+      localStorage.dkProof ||
+        "아직 이 기기에서 원격 저장을 검증하지 않았습니다.",
+    ) +
+    "</p><div class=tools>" +
+    btn("지금 확인", "syncNow()") +
+    btn("연결 해제", "disconnectDevice()") +
+    "</div><details " +
+    (!connected() ? "open" : "") +
+    '><summary>기기 연결 또는 인증 갱신</summary><small>기존 토큰이 없을 때만 새 토큰을 입력하세요. 토큰은 이 브라우저에만 저장됩니다. 채팅에 보내지 마세요.</small><p><a target="_blank" rel="noreferrer" href="https://github.com/settings/tokens/new?scopes=gist&description=DK-Fit-sync">GitHub에서 Gist 권한 토큰 만들기</a></p><input type=password autocomplete=off id=token placeholder="Gist 권한 토큰">' +
+    btn("이 기기 연결", "connectDevice()", "chip") +
+    "</details></details>"
   );
 }
 function disconnectDevice() {
-  if (syncBusy) return alert("동기화를 마친 뒤 해제해 주세요.");
+  if (syncBusy) return alert("동기화가 끝난 후 해제해 주세요.");
   localStorage.removeItem("GIST_SYNC_TOKEN");
   localStorage.dk14Pause = "1";
   showSync("동기화 중지");
@@ -46,15 +63,16 @@ function disconnectDevice() {
 }
 async function connectDevice() {
   if (syncBusy) return;
-  let id = document.querySelector("#gid").value.trim(),
-    token =
-      document.querySelector("#token").value.trim() ||
-      (id === localStorage.GIST_SYNC_ID ? localStorage.GIST_SYNC_TOKEN : "");
-  if (!/^[a-f0-9]{20,64}$/i.test(id) || !token)
-    return alert("Gist ID와 토큰을 입력하세요.");
-  if (!confirm("이 기기의 기록과 루틴을 본인의 비밀 Gist에 자동 저장할까요?"))
+  let token =
+    document.querySelector("#token").value.trim() ||
+    localStorage.GIST_SYNC_TOKEN;
+  if (!token) return alert("이 기기에서 사용할 GitHub 토큰을 입력하세요.");
+  if (
+    !confirm(
+      "본인 소유 기기에서만 연결하세요. 이 브라우저에 토큰을 저장하고 같은 계정의 비밀 Gist로 운동 기록을 동기화합니다.",
+    )
+  )
     return;
-  localStorage.GIST_SYNC_ID = id;
   localStorage.GIST_SYNC_TOKEN = token;
   localStorage.dk14Pause = "0";
   document.querySelector("#token").value = "";
@@ -98,9 +116,80 @@ function combine(a, b) {
   }
   return mergedData;
 }
+function requireOwner(body) {
+  if (
+    body.public !== false ||
+    body.owner?.id !== ownerNumber ||
+    !/^[a-f0-9]{20,64}$/i.test(body.id)
+  )
+    throw Error("본인 비밀 Gist 확인 필요");
+  return body;
+}
+async function getTargets(api) {
+  const me = await api("user");
+  if (me.id !== ownerNumber) throw Error("GitHub 계정 확인 필요");
+  const spaces = [],
+    sources = [],
+    known = localStorage.GIST_SYNC_ID;
+  for (let page = 1; page <= 20; page++) {
+    let items = await api("gists?per_page=100&page=" + page);
+    if (!Array.isArray(items)) throw Error("저장소 목록 오류");
+    for (let item of items) {
+      if (item.owner?.id !== ownerNumber || item.public !== false) continue;
+      let keys = Object.keys(item.files);
+      if (keys.includes(markerFile)) spaces.push(requireOwner(item));
+      else if (
+        item.id === known ||
+        keys.includes("workout_backup.json") ||
+        keys.includes("dkfit13.json") ||
+        keys.some((k) => /^dkfit14-[a-f0-9-]+\.json$/.test(k))
+      )
+        sources.push(requireOwner(item));
+    }
+    if (items.length < 100) break;
+    if (page === 20) throw Error("저장소 목록 확인 필요");
+  }
+  if (!spaces.length) {
+    if (localStorage.dkSpace15) throw Error("기존 저장소를 찾을 수 없음");
+    const created = await api("gists", {
+      method: "POST",
+      body: JSON.stringify({
+        public: false,
+        description: "DK Fit · device sync",
+        files: { [markerFile]: { content: '{"format":"dkfit15"}' } },
+      }),
+    });
+    spaces.push(requireOwner(created));
+  }
+  spaces.sort((a, b) => a.id.localeCompare(b.id));
+  localStorage.dkSpace15 = spaces[0].id;
+  return { spaces, sources };
+}
+async function pack(state) {
+  let bytes = new TextEncoder().encode(JSON.stringify(shareable(state)));
+  if (!window.CompressionStream || !window.DecompressionStream)
+    throw Error("브라우저 업데이트 필요");
+  let stream = new Blob([bytes])
+    .stream()
+    .pipeThrough(new CompressionStream("gzip"));
+  let array = new Uint8Array(await new Response(stream).arrayBuffer()),
+    s = "";
+  for (let i = 0; i < array.length; i += 8192)
+    s += String.fromCharCode(...array.subarray(i, i + 8192));
+  return btoa(s);
+}
+async function unpack(s) {
+  const bytes = Uint8Array.from(atob(s), (x) => x.charCodeAt(0));
+  return JSON.parse(
+    await new Response(
+      new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")),
+    ).text(),
+  );
+}
 async function syncNow() {
+  clearTimeout(syncTimer);
   if (!connected()) {
-    showSync("기기 저장 · 연결 필요");
+    scheduleSync();
     return;
   }
   if (syncBusy) {
@@ -111,67 +200,100 @@ async function syncNow() {
     showSync("기기 저장 · 연결 대기");
     return;
   }
-  if (box.open && !document.querySelector("#gid")) {
-    scheduleSync(5000);
+  const editing = () => box.open && !box.querySelector("#syncPanel");
+  if (editing()) {
+    scheduleSync(3500);
     return;
   }
   syncBusy = true;
   showSync("동기화 중");
   try {
-    const id = localStorage.GIST_SYNC_ID,
-      token = localStorage.GIST_SYNC_TOKEN;
+    const token = localStorage.GIST_SYNC_TOKEN;
     const api = async (path, opts = {}) => {
+      if (!connected() || localStorage.GIST_SYNC_TOKEN !== token)
+        throw Error("인증 변경됨");
       let res = await fetch("https://api.github.com/" + path, {
         ...opts,
         cache: "no-store",
-        signal: AbortSignal.timeout(18000),
+        redirect: "error",
+        signal: AbortSignal.timeout(23000),
         headers: {
           Authorization: "Bearer " + token,
-          "Content-Type": "application/json",
+          Accept: "application/vnd.github+json",
+          ...(opts.body ? { "Content-Type": "application/json" } : {}),
         },
       });
-      if (!res.ok) throw Error("GitHub " + res.status);
+      if (!res.ok)
+        throw Error(
+          "GitHub " +
+            res.status +
+            ([401, 403].includes(res.status)
+              ? " · 인증 및 Gist 권한 확인"
+              : ""),
+        );
       return res.json();
     };
-    const body = await api("gists/" + id);
-    if (body.public !== false || !body.owner?.id)
-      throw Error("비밀 Gist 확인 필요");
-    if (sessionStorage.dk14Verified !== id) {
-      let me = await api("user");
-      if (me.id !== body.owner.id) throw Error("Gist 소유자 불일치");
-      sessionStorage.dk14Verified = id;
+    const { spaces, sources } = await getTargets(api);
+    const device = localStorage.dk14Device || crypto.randomUUID();
+    localStorage.dk14Device = device;
+    const file = "device-" + device + ".gz64",
+      target = spaces[0].id;
+    let remote = [],
+      own,
+      deviceCount = 0,
+      imported = {};
+    const readSpace = async (id) => {
+      let body = requireOwner(await api("gists/" + id));
+      if (body.truncated || body.id !== id)
+        throw Error("저장소 전체 확인 필요");
+      return body;
+    };
+    for (let item of [...sources, ...spaces]) {
+      const isSource = sources.includes(item);
+      if (isSource && localStorage["dkRead" + item.id] === item.updated_at)
+        continue;
+      const body = await readSpace(item.id);
+      if (!isSource && !body.files[markerFile])
+        throw Error("저장소 형식 불일치");
+      for (let [k, f] of Object.entries(body.files)) {
+        let zipped = /^device-[a-f0-9-]+\.gz64$/.test(k);
+        if (
+          isSource
+            ? !/^(workout_backup|dkfit13|dkfit14-[a-f0-9-]+)\.json$/.test(k)
+            : !zipped
+        )
+          continue;
+        if (f.truncated || !f.content) throw Error("백업 파일 용량 확인 필요");
+        if (zipped) deviceCount++;
+        if (item.id === target && k === file) own = f.content;
+        let raw = zipped ? await unpack(f.content) : JSON.parse(f.content);
+        if (
+          isSource &&
+          k === "workout_backup.json" &&
+          !raw?.data?.dk_os_v121_logs &&
+          !Array.isArray(raw?.logs)
+        )
+          continue;
+        let data = normalize(raw);
+        if (!isSource || raw.version === 14) data.session = raw.session || {};
+        remote.push(data);
+      }
+      if (isSource) imported["dkRead" + item.id] = item.updated_at;
     }
-    if (box.open && !document.querySelector("#gid")) {
+    if (editing() || blocked) {
       syncPending = true;
       return;
     }
-    let device = localStorage.dk14Device || crypto.randomUUID();
-    localStorage.dk14Device = device;
-    const file = "dkfit14-" + device + ".json";
-    const files = Object.keys(body.files).filter((k) =>
-      /^dkfit14-[a-f0-9-]+\.json$/.test(k),
-    );
-    if (body.truncated) throw Error("전체 파일 확인 필요");
-    if (!files.length || !body.files[file]) {
-      let legacyFile = body.files["dkfit13.json"]
-        ? "dkfit13.json"
-        : "workout_backup.json";
-      if (body.files[legacyFile]) files.unshift(legacyFile);
+    let start = rev,
+      state = S;
+    for (let data of remote) state = combine(state, data);
+    let content = await pack(state);
+    if (content.length > 915000) throw Error("백업 파일 분할 필요");
+    if (start !== rev || editing()) {
+      syncPending = true;
+      return;
     }
-    let state = S;
-    for (let k of files.sort()) {
-      let f = body.files[k];
-      if (f.truncated || !f.content) throw Error("기록 파일 용량 확인 필요");
-      const raw = JSON.parse(f.content);
-      let data = normalize(raw);
-      if (raw.version === 14) data.session = raw.session || {};
-      state = combine(state, data);
-    }
-    if (!connected() || localStorage.GIST_SYNC_ID !== id) return;
-    let content = JSON.stringify(shareable(state));
-    if (content.length > 850000 || new Blob([content]).size > 950000)
-      throw Error("백업 용량 확인 필요");
-    if (content !== JSON.stringify(shareable(S))) {
+    if (JSON.stringify(shareable(state)) !== JSON.stringify(shareable(S))) {
       const backup = S;
       S = state;
       session = S.session;
@@ -184,38 +306,49 @@ async function syncNow() {
       render();
       awake();
     }
-    if (
-      connected() &&
-      localStorage.GIST_SYNC_ID === id &&
-      body.files[file]?.content !== content
-    ) {
-      const out = await api("gists/" + id, {
+    let savedRev = rev;
+    if (own !== content) {
+      await api("gists/" + target, {
         method: "PATCH",
         body: JSON.stringify({ files: { [file]: { content } } }),
       });
-      if (!out.files?.[file]) throw Error("저장 확인 필요");
+      const checked = await readSpace(target);
+      if (checked.files[file]?.content !== content)
+        throw Error("원격 재검증 대기");
+      if (!own) deviceCount++;
     }
+    if (rev !== savedRev || (syncPending && blocked)) {
+      syncPending = true;
+      return;
+    }
+    for (let [k, v] of Object.entries(imported)) localStorage[k] = v;
+    const note =
+      new Date().toLocaleString("ko-KR") +
+      " · " +
+      S.logs.length.toLocaleString() +
+      "세트 확인 · 기기 파일 " +
+      deviceCount +
+      "개";
+    localStorage.dkProof = note;
+    const el = document.querySelector("#checkInfo");
+    if (el) el.textContent = note;
     showSync(
-      (Object.keys(S.pendingSet || {}).length
-        ? "겹친 세트 확인 · "
-        : "동기화 완료 · ") +
-        new Date().toLocaleTimeString("ko-KR", {
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
+      Object.keys(S.pendingSet || {}).length ? "겹친 세트 확인" : "동기화 완료",
     );
   } catch (e) {
     showSync(
       "기기 저장 · " +
-        (/^(GitHub|Gist|비밀|기록|전체|백업|저장)/.test(e.message)
+        (/^(GitHub|본인|기존|저장소|브라우저|백업|원격|동일한|기록|목표)/.test(
+          e.message,
+        )
           ? e.message
-          : "재시도 대기"),
+          : "다시 연결 중"),
     );
   } finally {
     syncBusy = false;
     if (syncPending) {
       syncPending = false;
-      scheduleSync(600);
+      scheduleSync(800);
     }
   }
 }
@@ -226,7 +359,7 @@ function startSync() {
   document.addEventListener("visibilitychange", () => scheduleSync(50));
   setInterval(() => {
     if (!document.hidden && connected()) syncNow();
-  }, 45000);
+  }, 30000);
 }
 // A repeated tap on two offline devices can refer to a single logical set.
 // Preserve both source records and ask before treating them as separate sets.

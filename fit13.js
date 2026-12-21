@@ -206,7 +206,7 @@ function next() {
 function adjust(k, n) {
   let v = val();
   v[k] = Math.min(999, Math.max(k === "rep" ? 1 : 0, v[k] + n));
-  v.at = now();
+  v.at = Math.max(now(), (Number(v.at) || 0) + 1);
   save();
   render();
 }
@@ -223,6 +223,89 @@ function counter(k, t, n) {
     "</div>"
   );
 }
+function weighted(w) {
+  return (w.id || w.exercise || "").startsWith("db_");
+}
+function gearName(w) {
+  if (weighted(w)) return "덤벨";
+  if (w.id === "plank") return "버티기";
+  if (/밴드/.test(w.name)) return "밴드";
+  return "맨몸";
+}
+function kgLabel(w) {
+  return ["db_goblet_sqt", "db_oh_triceps_ext"].includes(w.id)
+    ? "덤벨 1개 kg"
+    : "사용 중량 합계 kg";
+}
+function lastSummary() {
+  const idx = next(),
+    w = list()[idx];
+  if (!w)
+    return (
+      '<div class="coming"><em>오늘 루틴 완료</em>' +
+      btn("결과 확인", "view(1)") +
+      "</div>"
+    );
+  return (
+    '<div class="coming"><div><small>다음 운동</small><b>' +
+    w.name +
+    "</b></div><span>" +
+    val(idx).set +
+    "세트 × " +
+    val(idx).rep +
+    (w.id === "plank" ? "초" : "회") +
+    "</span></div>"
+  );
+}
+function logCsv() {
+  const fields = [
+    "날짜",
+    "종목",
+    "세트",
+    "실제 횟수",
+    "유지 시간(초)",
+    "덤벨 총중량(kg)",
+    "기존 입력 중량(미분류)",
+    "목표 횟수 또는 초",
+    "휴식(초)",
+    "체감 강도",
+    "저장시각",
+    "세트 ID",
+  ];
+  const cell = (x) => {
+    let t = String(x ?? "");
+    return (
+      '"' + (/^[=+@\-\t\r]/.test(t) ? "'" : "") + t.replaceAll('"', '""') + '"'
+    );
+  };
+  const lines = [
+    fields,
+    ...S.logs.map((l) => [
+      l.date,
+      l.name,
+      l.set,
+      l.exercise === "plank" ? "" : l.repActual,
+      l.exercise === "plank" ? l.repActual : "",
+      weighted(l) ? l.kg || "" : "",
+      !weighted(l) ? l.kg || "" : "",
+      l.plannedRep,
+      l.restUsed,
+      l.effort,
+      l.ts,
+      l.uid,
+    ]),
+  ];
+  let a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob(
+      ["\ufeff" + lines.map((r) => r.map(cell).join(",")).join("\r\n")],
+      { type: "text/csv;charset=utf-8" },
+    ),
+  );
+  a.download = "DKFit-" + today + ".csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
 function targets() {
   let v = val();
   modal(
@@ -232,7 +315,7 @@ function targets() {
       [
         ["set", "세트", Math.max(1, count()), 50],
         ["rep", "목표 " + (list()[i].id === "plank" ? "초" : "횟수"), 1, 999],
-        ["kg", "총중량 kg", 0, 999],
+        ...(weighted(list()[i]) ? [["kg", kgLabel(list()[i]), 0, 999]] : []),
         ["rest", "휴식 초", 5, 900],
       ]
         .map(
@@ -252,12 +335,16 @@ function targets() {
             '"></label>',
         )
         .join("") +
-      "<small>덤벨 두 개는 합산 중량을 입력하세요. 완료한 세트는 그대로 유지됩니다.</small><button class=primary>목표 저장</button></form>",
+      "<small>" +
+      (weighted(list()[i])
+        ? "실제로 든 덤벨의 무게를 입력하세요. 두 개면 합산합니다. "
+        : gearName(list()[i]) + " 운동은 중량을 입력하지 않습니다. ") +
+      "완료한 세트는 유지됩니다.</small><button class=primary>목표 저장</button></form>",
   );
   document.querySelector("#goals").onsubmit = (e) => {
     e.preventDefault();
     for (let [k, x] of new FormData(e.target)) v[k] = Number(x);
-    v.at = now();
+    v.at = Math.max(now(), (Number(v.at) || 0) + 1);
     session.plans ??= {};
     session.plans[key()] = { manual: true };
     session.actual = null;
@@ -271,7 +358,7 @@ function suggest() {
     c = coach(list()[i], v);
   if (c.change) {
     Object.assign(v, c.change);
-    v.at = now();
+    v.at = Math.max(now(), (Number(v.at) || 0) + 1);
     save();
     render();
   }
@@ -303,7 +390,7 @@ function finish() {
     date: today,
     ts: new Date().toISOString(),
     set: no,
-    kg: v.kg,
+    kg: weighted(w) ? v.kg : 0,
     repActual: session.actual ?? v.rep,
     plannedRep: v.rep,
     plannedSetTotal: v.set,
@@ -354,7 +441,7 @@ function effort(j) {
   let l = last();
   if (!l) return;
   l.effort = ["여유", "보통", "힘듦", "통증"][j];
-  l.edited = now();
+  l.edited = Math.max(now(), (Number(l.edited) || 0) + 1);
   if (j === 3) say("통증이 있으면 이 동작을 멈추세요.");
   if (j === 2 && session.end && S.auto && !l.extraRest) {
     l.extraRest = 15;
@@ -402,7 +489,7 @@ function resume(auto) {
   let l = last();
   if (l) {
     l.restUsed = Math.round((now() - session.from) / 1000);
-    l.edited = now();
+    l.edited = Math.max(now(), (Number(l.edited) || 0) + 1);
   }
   session.end = 0;
   session.alertAt = 0;
@@ -484,9 +571,11 @@ function workout() {
       "detail()",
       "picture",
     ) +
-    "<div><em>0" +
+    "<div><em>" +
+    gearName(w) +
+    "　 ·　" +
     (i + 1) +
-    "　/　0" +
+    " / " +
     list().length +
     "</em><h1>" +
     w.name +
@@ -520,14 +609,17 @@ function workout() {
     rating();
   let work =
     "<div class=row><small>" +
-    (c.prev ? "지난 기록　" : "") +
-    esc(c.prev || "목표 " + v.rep + unit) +
+    "목표 " +
+    v.rep +
+    unit +
     "　·　휴식 " +
     v.rest +
     "초</small>" +
     btn(icon("gear") + " " + v.set + "세트", "targets()", "plain") +
-    "</div><div class=row>" +
-    counter("kg", "총중량 kg", 0.5) +
+    '</div><div class="row ' +
+    (weighted(w) ? "weights" : "solo") +
+    '">' +
+    (weighted(w) ? counter("kg", kgLabel(w), 0.5) : "") +
     "<div class=counter>" +
     btn("−", "actual(-1)", "", "실제 수치 감소") +
     btn(
@@ -536,7 +628,7 @@ function workout() {
         "</small><b>" +
         actualRep +
         "</b>",
-      "targets()",
+      "editActual()",
       "num",
     ) +
     btn("+", "actual(1)", "", "실제 수치 증가") +
@@ -579,8 +671,7 @@ function view(n) {
 const volume = (ls) =>
   Math.round(
     ls.reduce(
-      (s, l) =>
-        s + (l.exercise === "plank" ? 0 : l.kg * (Number(l.repActual) || 0)),
+      (s, l) => s + (!weighted(l) ? 0 : l.kg * (Number(l.repActual) || 0)),
       0,
     ) * 10,
   ) / 10;
@@ -619,9 +710,13 @@ function stats() {
     "일 대비 " +
     (diff > 0 ? "+" : "") +
     diff +
-    "세트　·　총 " +
-    volume(ls) +
-    " kg</p><small>입력 중량 × 실제 횟수 합계 · 시간 운동 제외</small><div class=chart>" +
+    "세트</p>" +
+    (volume(ls)
+      ? "<small>덤벨 볼륨 " +
+        volume(ls).toLocaleString() +
+        " kg · 중량 × 횟수</small>"
+      : "") +
+    "<div class=chart>" +
     bars
       .map(
         (n, j) =>
@@ -646,9 +741,10 @@ function stats() {
           "세트　·　" +
           a.reduce((s, l) => s + (+l.repActual || 0), 0) +
           (a[0].exercise === "plank" ? "초" : "회") +
-          "　·　최고 " +
-          (Math.max(...a.map((l) => l.kg)) || "–") +
-          " kg</small></div>"
+          (weighted(a[0]) && a.some((l) => l.kg)
+            ? "　·　최고 " + Math.max(...a.map((l) => l.kg)) + " kg"
+            : "") +
+          "</small></div>"
         );
       })
       .join("") +
@@ -668,14 +764,19 @@ async function fromDB(k) {
 function settings() {
   modal(
     "<h2>알림과 기록</h2>" +
-      voicePanel() +
       remotePanel() +
+      voicePanel() +
       "<p>이 기기 · " +
       S.logs.length +
-      "세트</p><small>기록은 이 브라우저에 저장됩니다. 다른 기기에서는 먼저 백업을 불러오세요.</small><div class=tools>" +
+      "세트</p><small>기록은 이 브라우저에 저장됩니다. 다른 기기는 같은 GitHub 계정으로 연결하세요.</small><div class=tools>" +
+      btn("엑셀용 CSV", "logCsv()") +
       btn("JSON 내보내기", "download(S)", "chip") +
       btn("JSON 병합", 'document.querySelector("#importer").click()') +
       '</div><input hidden type=file id=importer accept=".json,application/json"><div class=tools>' +
+      btn(
+        "업데이트 전 원본",
+        'attempt(async()=>{let x=await read("v14original");if(x)download(x,"DKFit-v14")})',
+      ) +
       btn("직전 사용일 복원", 'attempt(()=>fromDB("daily"))') +
       btn("이전 상태 복원", 'attempt(()=>fromDB("previous"))') +
       btn(
@@ -690,7 +791,7 @@ function settings() {
         "13 버전 백업",
         'attempt(async()=>{let x=await read("v13");if(x)download(x);else alert("이 기기에는 13 버전 기록이 없습니다.")})',
       ) +
-      "</div><p class=note>DK FIT 14</p>",
+      "</div><p class=note>DK FIT 15</p>",
   );
   fillVoices();
   document.querySelector("#importer").onchange = (e) => {
@@ -712,28 +813,18 @@ function render() {
       "clock",
       "운동 시간 시작 또는 정지",
     ) +
-    btn(icon("gear"), "settings()", "plain", "설정") +
+    btn(icon("gear"), "settings()", "plain syncBadge", "설정") +
     '</div></header><div class="mob row">' +
     btn(icon("menu") + " " + days[d - 1] + "요일", "modal(menu())") +
-    "<small>" +
-    today +
-    "　" +
-    S.logs.filter((l) => l.date === today).length +
-    "세트 완료</small></div><main><aside>" +
+    btn("월별 루틴", "editor()", "plain") +
+    "</div><main><aside>" +
     menu() +
+    (!restDay() ? lastSummary() : "") +
     btn("월별 루틴 편집", "editor()", "organize") +
     "</aside>" +
     (tab === 1 ? sessionHistory() : tab === 2 ? stats() : workout()) +
-    "</main><div class=under>" +
-    btn("월별 루틴", "editor()") +
-    btn(esc(syncText), "settings()", "syncText") +
-    "</div><div class=note>" +
-    today +
-    "　·　이 기기 " +
-    S.logs.length +
-    "세트　·　" +
-    (sound ? "알림 켬" : "무음") +
-    "</div>";
+    "</main>";
+  showSync(syncText);
   if (tab && session.end)
     app
       .querySelector("main section")
@@ -784,6 +875,11 @@ async function boot() {
   }
   S.plans ??= {};
   applyPlan();
+  if (!S.upgrade15) {
+    let copy = structuredClone(S);
+    S.upgrade15 = true;
+    await save(copy, "v14original", true);
+  }
   sound = S.sound;
   if (S.session.date !== today)
     S.session = { date: today, d, i: 0, ms: 0, start: 0, end: 0 };
@@ -868,18 +964,44 @@ function fixLog(n) {
       (l.exercise === "plank" ? "초" : "횟수") +
       '<input required name=rep type=number min=1 max=999 value="' +
       esc(l.repActual) +
-      '"></label><label class="row dialogrow">총중량 kg<input required name=kg type=number step=0.1 min=0 max=999 value="' +
-      l.kg +
-      '"></label><button class=primary>기록 수정</button></form>',
+      '"></label>' +
+      (weighted(l)
+        ? '<label class="row dialogrow">덤벨 합계 kg<input required name=kg type=number step=0.1 min=0 max=999 value="' +
+          l.kg +
+          '"></label>'
+        : "") +
+      "<button class=primary>기록 수정</button></form>",
   );
   document.querySelector("#fix").onsubmit = (e) => {
     e.preventDefault();
     const old = structuredClone(S),
       data = new FormData(e.target);
     l.repActual = +data.get("rep");
-    l.kg = +data.get("kg");
-    l.edited = now();
+    if (data.has("kg")) l.kg = +data.get("kg");
+    l.edited = Math.max(now(), (Number(l.edited) || 0) + 1);
     save(old);
+    box.close();
+    render();
+  };
+}
+
+function editActual() {
+  const value = session.actual ?? val().rep;
+  modal(
+    "<h2>이번 세트 " +
+      (list()[i].id === "plank" ? "시간(초)" : "횟수") +
+      '</h2><form id=justNow><input aria-label="이번 세트 실제 수치" style="width:100%;font-size:32px;text-align:center" type=number inputmode=numeric min=1 max=999 required value="' +
+      value +
+      '"><p>다음 세트 목표는 바뀌지 않아요.</p><button class=primary>확인</button></form>',
+  );
+  let form = box.querySelector("#justNow"),
+    input = form.querySelector("input");
+  input.focus();
+  input.select();
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    session.actual = Number(input.value);
+    save();
     box.close();
     render();
   };
